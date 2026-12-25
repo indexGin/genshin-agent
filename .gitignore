@@ -1,0 +1,25 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Runtime logs and SQLite data
+log.txt
+*.log
+agent.sqlite
+agent.sqlite-wal
+agent.sqlite-shm
+agent.sqlite-journal
+
+# Excalidraw exports
+/drawings-png/
+/drawings-png.zip
+
+# macOS metadata
+.DS_Store
