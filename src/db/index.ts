@@ -1,21 +1,13 @@
-import { join } from "node:path";
-import { Database } from "bun:sqlite";
-import { drizzle } from "drizzle-orm/bun-sqlite";
-import { pushSQLiteSchema } from "drizzle-kit/api";
+import { SQL } from "bun";
+import { drizzle } from "drizzle-orm/bun-sql";
 import { schema } from "./schema";
 
-// src/db 再上两级就是项目根目录。
-const file = join(import.meta.dir, "../../agent.sqlite");
+const url = process.env.DATABASE_URL;
 
-const sqlite = new Database(file);
-sqlite.run("PRAGMA foreign_keys = ON");
+if (!url) {
+  throw new Error("缺少 DATABASE_URL");
+}
 
-export const db = drizzle(sqlite, { schema });
+export const client = new SQL(url);
 
-// 表结构只写在 schema.ts 的模型上。启动时对照数据库，缺的表由 Drizzle 生成 SQL 再执行。
-// drizzle-kit 的类型按 libsql 写，bun:sqlite 这份实例同样能对照模型建表。
-const pushed = await pushSQLiteSchema(schema, db as unknown as Parameters<typeof pushSQLiteSchema>[1]);
-if (pushed.statementsToExecute.length > 0) await pushed.apply();
-
-const { seed } = await import("./seed");
-seed();
+export const db = drizzle(client, { schema });

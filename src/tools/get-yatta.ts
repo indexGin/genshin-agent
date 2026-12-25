@@ -22,19 +22,19 @@ export async function run(args: { name: string }) {
   const avatars = await fetchYattaItems("avatar");
   const avatar = avatars.find((item) => item.name === args.name);
   if (avatar && avatar.rank != null && avatar.element && avatar.weaponType) {
-    db.insert(characters).values({
+    await db.insert(characters).values({
       name: avatar.name,
       rank: avatar.rank,
       element: avatar.element,
       weaponType: avatar.weaponType,
-    }).onConflictDoNothing().run();
+    }).onConflictDoNothing();
     return { kind: "character", name: avatar.name, rank: avatar.rank, element: avatar.element, weaponType: avatar.weaponType };
   }
 
   const weaponItems = await fetchYattaItems("weapon");
   const weapon = weaponItems.find((item) => item.name === args.name);
   if (weapon && weapon.rank != null && weapon.type) {
-    db.insert(weapons).values({ name: weapon.name, rank: weapon.rank, type: weapon.type }).onConflictDoNothing().run();
+    await db.insert(weapons).values({ name: weapon.name, rank: weapon.rank, type: weapon.type }).onConflictDoNothing();
     return { kind: "weapon", name: weapon.name, rank: weapon.rank, type: weapon.type };
   }
 
@@ -42,7 +42,7 @@ export async function run(args: { name: string }) {
   const set = sets.find((item) => item.name === args.name);
   if (set?.affixList) {
     const effects = Object.values(set.affixList);
-    db.insert(artifacts).values({ name: set.name, effects: JSON.stringify(effects) }).onConflictDoNothing().run();
+    await db.insert(artifacts).values({ name: set.name, effects: JSON.stringify(effects) }).onConflictDoNothing();
     return { kind: "artifact", name: set.name, effects };
   }
 

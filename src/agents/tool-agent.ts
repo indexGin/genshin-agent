@@ -41,7 +41,7 @@ async function compress(histories: Message[], onSummarize?: () => void | Promise
 export async function reply(
   histories: Message[],
   onDelta?: (text: string) => void | Promise<void>,
-  onMessage?: (message: Message) => void,
+  onMessage?: (message: Message) => void | Promise<void>,
   onSummarize?: () => void | Promise<void>,
 ) {
   // reply 会在每次用户提问的时候被调用 histories里已经包含了用户最新的问题
@@ -57,7 +57,7 @@ export async function reply(
 
     const { message, finishReason } = await callModel(messages, tools, onDelta);
     messages.push(message);
-    onMessage?.(message);
+    await onMessage?.(message);
 
     // 输出被截断时，工具参数可能是半截，不执行。
     if (finishReason === "length") return message.content ?? "";
@@ -84,7 +84,7 @@ export async function reply(
         content: JSON.stringify(result),
       };
       messages.push(toolMessage);
-      onMessage?.(toolMessage);
+      await onMessage?.(toolMessage);
       if (call.function.name === "get_yatta") yattaDone = true;
     }
 
@@ -94,7 +94,7 @@ export async function reply(
     if (steps > maxSteps) return "查了几次还没写完，换个问法再试一次";
     const final = await callModel(messages, undefined, onDelta);
     messages.push(final.message);
-    onMessage?.(final.message);
+    await onMessage?.(final.message);
     return final.message.content ?? "";
   }
 }

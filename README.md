@@ -15,6 +15,7 @@ cp -n .env.example .env
 
 | 变量 | 配置说明 |
 |---|---|
+| `DATABASE_URL` | 必填，指向已创建的 PostgreSQL 数据库，例如 `postgresql://localhost:5432/genshin_agent` |
 | `LLM_API_KEY` | 必填，模型服务的 API 密钥 |
 | `LLM_MODEL` | 必填，模型服务提供的模型 ID |
 | `BETTER_AUTH_SECRET` | 必填，可用 `openssl rand -hex 32` 生成，重启时保持不变 |
@@ -22,7 +23,9 @@ cp -n .env.example .env
 | `LLM_THINKING` | 仅在服务支持时设置为 `enabled` 或 `disabled`，留空时不发送该参数 |
 | `BETTER_AUTH_URL` | 默认 `http://127.0.0.1:3000`。修改此项不会改变服务监听端口或客户端地址 |
 
-在第一个终端启动服务。启动时 Drizzle 会自动同步 SQLite 表结构并写入示例数据。
+首次部署到空库或有新迁移时执行 `bun run db:migrate`。修改 `src/db/schema.ts` 后，先运行 `bun run db:generate`，检查并保留生成的 `drizzle/` 文件，再执行迁移。
+
+日常启动只需在第一个终端运行以下命令，服务会自动补充示例数据。
 
 ```sh
 bun start
@@ -71,7 +74,7 @@ bun run client
 
 [工具 Agent](src/agents/tool-agent.ts) 每轮最多调用模型 5 次，生成历史摘要的调用另计。历史超过 6 条消息时，Agent 会尝试总结较早的消息，至少保留最近 6 条原文，并避免拆开工具调用和结果。摘要只用于本轮请求，数据库仍保留原始消息。
 
-项目根目录的 `agent.sqlite` 保存账号、登录会话、聊天记录和游戏资料。`log.txt` 记录用户输入、工具调用和回复。两者都可能包含私人信息，已加入 `.gitignore`。
+PostgreSQL 保存账号、登录会话、聊天记录和游戏资料。`log.txt` 记录用户输入、工具调用和回复。旧版 `agent.sqlite` 和日志都可能包含私人信息，已加入 `.gitignore`。
 
 ## HTTP 接口
 
@@ -100,7 +103,7 @@ bun run client
 src/
 ├── index.ts                # 启动 HTTP 服务
 ├── client.ts               # 测试客户端：注册、登录、发消息
-├── db/                     # SQLite、Drizzle 表结构和示例数据
+├── db/                     # PostgreSQL、Drizzle 表结构和示例数据
 ├── http/                   # 路由、JSON、SSE
 ├── auth/                   # Better Auth：用户和登录 token
 ├── chats/                  # 聊天、消息，以及一轮对话

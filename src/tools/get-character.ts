@@ -18,7 +18,7 @@ export const definition: ToolDefinition = {
 };
 
 export async function run(args: { name: string }) {
-  const row = db.select().from(characters).where(eq(characters.name, args.name)).get();
+  const [row] = await db.select().from(characters).where(eq(characters.name, args.name)).limit(1);
   logLine(`查询数据库 --- characters ${args.name} ${row ? "命中" : "未命中"}`);
   if (!row) return { error: `没有找到角色：${args.name}` };
   return { name: row.name, rank: row.rank, element: row.element, weaponType: row.weaponType };

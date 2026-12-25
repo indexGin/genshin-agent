@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { auth } from "../auth/auth";
-import { listChats, startChatTurn } from "../chats/store";
+import { finishChatTurn, listChats, startChatTurn } from "../chats/store";
 import { runTurn } from "../chats/turn";
 
 type Env = { Variables: { userId: string } };
@@ -19,9 +19,9 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-app.get("/chats", (c) => {
+app.get("/chats", async (c) => {
   const userId = c.get("userId");
-  const items = listChats(userId);
+  const items = await listChats(userId);
   console.log(`用户 ${userId} 查看聊天，共 ${items.length} 个`);
   return c.json({ chats: items });
 });
@@ -44,7 +44,7 @@ async function messageTurn(c: Context<Env>, chatId?: string) {
   if (typeof text !== "string" || text.length === 0) return c.json({ error: "缺少 text" }, 400);
 
   const userId = c.get("userId");
-  const started = startChatTurn(userId, chatId);
+  const started = await startChatTurn(userId, chatId);
   if (!started.ok) {
     if (started.error === "forbidden") {
       console.log(`用户 ${userId} 拒绝访问聊天 ${chatId ?? ""}`);
@@ -58,8 +58,12 @@ async function messageTurn(c: Context<Env>, chatId?: string) {
   console.log(`用户 ${userId} 聊天 ${started.chat.id} 收到消息：${text}`);
   const id = started.chat.id;
   return streamSSE(c, async (stream) => {
-    await stream.writeSSE({ event: "chat", data: JSON.stringify({ chatId: id }) });
-    await runTurn(userId, id, text, (event, data) => stream.writeSSE({ event, data: JSON.stringify(data) }));
+    try {
+      await stream.writeSSE({ event: "chat", data: JSON.stringify({ chatId: id }) });
+      await runTurn(started.chat, text, (event, data) => stream.writeSSE({ event, data: JSON.stringify(data) }));
+    } finally {
+      finishChatTurn(id);
+    }
   });
 }
 

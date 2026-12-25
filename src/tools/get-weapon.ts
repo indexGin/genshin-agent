@@ -18,7 +18,7 @@ export const definition: ToolDefinition = {
 };
 
 export async function run(args: { name: string }) {
-  const recs = db.select().from(weaponRecommendations).where(eq(weaponRecommendations.characterName, args.name)).all();
+  const recs = await db.select().from(weaponRecommendations).where(eq(weaponRecommendations.characterName, args.name));
   const weapons = recs.map((item) => item.weaponName);
   logLine(`查询数据库 --- weapon_recommendations ${args.name} ${weapons.join("、") || "无"}`);
   return { name: args.name, weapons };
