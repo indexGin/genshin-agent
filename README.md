@@ -23,7 +23,7 @@ cp -n .env.example .env
 | `LLM_THINKING` | 仅在服务支持时设置为 `enabled` 或 `disabled`，留空时不发送该参数 |
 | `BETTER_AUTH_URL` | 默认 `http://127.0.0.1:3000`。修改此项不会改变服务监听端口或客户端地址 |
 
-首次部署到空库或有新迁移时执行 `bun run db:migrate`。修改 `src/db/schema.ts` 后，先运行 `bun run db:generate`，检查并保留生成的 `drizzle/` 文件，再执行迁移。
+启动前请确认目标 PostgreSQL 数据库已建好表。服务不会自动建表或同步 `src/db/schema.ts` 的变化。
 
 日常启动只需在第一个终端运行以下命令，服务会自动补充示例数据。
 
