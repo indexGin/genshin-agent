@@ -2,8 +2,6 @@
 
 原神小助手是 Agent 开发课程基础篇的示例项目。使用 Bun 和 Hono 提供 HTTP 服务，支持命令行多轮聊天、流式回复、工具调用和历史消息摘要。
 
-课程视频：[Bilibili](https://www.bilibili.com/video/BV1MGnB63Eib/)
-
 ## 快速开始
 
 安装 [Bun](https://bun.sh)，在项目根目录执行以下命令。已有 `.env` 时跳过复制。
@@ -94,23 +92,7 @@ bun run client
 
 同一聊天上一轮尚未结束时，再次发送消息会收到 HTTP 409。
 
-## 手稿
 
-课程手稿位于 [drawings/](drawings/)。第 1 至 6 节的原稿来自 Obsidian 库 `orbitproxy/Excalidraw`。
-
-| 文件 | 来源 | 内容 |
-|---|---|---|
-| `drawings/lesson-1.excalidraw` | `agent-dev-lesson-1.excalidraw` | 第 1 节 |
-| `drawings/lesson-2.excalidraw` | `agent-dev-lesson-2.excalidraw` | 第 2 节 |
-| `drawings/lesson-3.excalidraw` | `agent-dev-lesson-3.excalidraw` | 第 3 节。这一节只画了开场的「01 课程目标」 |
-| `drawings/lesson-4.excalidraw` | `agent-dev-lesson-4 5.excalidraw` | 第 4 节 |
-| `drawings/lesson-5.excalidraw` | `agent-dev-lesson-5 3.excalidraw` | 第 5 节 |
-| `drawings/lesson-6.excalidraw` | `genshin-agent-gap 12.excalidraw` | 离生产闭环还差什么 |
-| `drawings/lesson-7.excalidraw` | `drafts/genshin-gap/server-client.excalidraw` | 服务端和客户端。两种架构、SSE、一次对话怎么走、每个文件做什么 |
-| `drawings/persistence.excalidraw` | `persistence 2.excalidraw` | 持久化。内存和硬盘、SQLite、Drizzle |
-| `drawings/sampling.excalidraw` | `sampling 4.excalidraw` | 采样和思考。温度、草稿、档位 |
-
-用 VS Code 的 Excalidraw 插件打开，步骤和截图见 [drawings/README.md](drawings/README.md)。
 
 ## 目录结构
 
