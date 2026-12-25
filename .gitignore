@@ -20,6 +20,7 @@ agent.sqlite-journal
 # Excalidraw exports
 /drawings-png/
 /drawings-png.zip
+/drawings/
 
 # macOS metadata
 .DS_Store
