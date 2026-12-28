@@ -8,7 +8,7 @@ export const definition: ToolDefinition = {
   type: "function",
   function: {
     name: "get_yatta",
-    description: "只补本地没查到的那一项。get_character 返回没有找到，或 get_weapon、get_artifact 返回的列表为空时，才可以调用。本地已经返回了角色资料或推荐名字时不要调用。返回只用于补缺的那一项，不要覆盖其他项。参数 name 是角色中文名。",
+    description: "查询远程目录中的角色基础信息（星级、元素、武器类型）、具体武器属性或具体圣遗物套装效果。仅在 get_character 未找到角色，或需要查某把具体武器/某套具体圣遗物资料时调用；它不提供角色的配装推荐。参数 name 是中文名。",
     parameters: {
       type: "object",
       properties: { name: { type: "string", description: "要查询的中文名" } },

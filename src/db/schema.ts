@@ -72,6 +72,12 @@ export const chats = pgTable("chats", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => user.id),
   createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull(),
+  // 已固化的历史摘要文本
+  summary: text("summary"),
+  // 摘要已经覆盖到的最后一条 chat_messages.id
+  summaryUntilMessageId: integer("summary_until_message_id"),
+  // 上一次模型调用返回的真实 prompt_tokens
+  lastPromptTokens: integer("last_prompt_tokens").notNull().default(0),
 });
 
 // 这个聊天里的每一条消息。顺序用自增 id。

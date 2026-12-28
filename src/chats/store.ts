@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import type { Message } from "../models/llm";
 import { db } from "../db";
 import { chatMessages, chats } from "../db/schema";
@@ -8,6 +8,14 @@ export type Chat = {
   userId: string;
   running: boolean;
   seq: number;
+  summary: string | null;
+  summaryUntilMessageId: number | null;
+  lastPromptTokens: number;
+};
+
+export type StoredMessage = {
+  id: number;
+  message: Message;
 };
 
 const running = new Map<string, boolean>();
@@ -30,6 +38,9 @@ export async function getChat(userId: string, chatId: string) {
     userId: row.userId,
     running: running.get(row.id) ?? false,
     seq: seqs.get(row.id) ?? 0,
+    summary: row.summary,
+    summaryUntilMessageId: row.summaryUntilMessageId,
+    lastPromptTokens: row.lastPromptTokens,
   } satisfies Chat;
 }
 
@@ -51,17 +62,28 @@ export async function listChats(userId: string) {
   return Array.from(previews, ([id, preview]) => ({ id, preview: preview ?? "" }));
 }
 
-export async function load(userId: string, chatId: string) {
+export async function load(userId: string, chatId: string):Promise<StoredMessage[] | "forbidden" | null> {
   const chat = await getChat(userId, chatId);
   if (chat === "forbidden" || chat === null) return chat;
-  return (await db.select().from(chatMessages).where(eq(chatMessages.chatId, chatId)).orderBy(asc(chatMessages.id)))
-    .map((row) => JSON.parse(row.body) as Message);
+  const where = chat.summaryUntilMessageId != null
+    ? and(eq(chatMessages.chatId, chatId), gt(chatMessages.id, chat.summaryUntilMessageId))
+    : eq(chatMessages.chatId, chatId);
+
+  const rows = await db
+    .select()
+    .from(chatMessages)
+    .where(where)
+    .orderBy(asc(chatMessages.id));
+
+  return rows.map((row) => ({
+    id: row.id,
+    message: JSON.parse(row.body) as Message,
+  }));
 }
 
 export async function append(userId: string, chatId: string, message: Message) {
   const chat = await getChat(userId, chatId);
   if (chat === "forbidden" || chat === null) return chat;
-  // 往数据库的 chatMessage表插入一条记录， 这个就等于是历史记录哈
   await db.insert(chatMessages).values({ chatId, body: JSON.stringify(message) });
   return chat;
 }
@@ -94,4 +116,21 @@ export async function startChatTurn(userId: string, chatId?: string) {
 
 export function finishChatTurn(chatId: string) {
   running.set(chatId, false);
+}
+export async function saveSummary(chatId: string, summary: string, untilMessageId: number) {
+  await db
+    .update(chats)
+    .set({
+      summary,
+      summaryUntilMessageId: untilMessageId,
+      lastPromptTokens: 0, // 刚压缩完先归零，由随后一次 callModel 回写新真实值
+    })
+    .where(eq(chats.id, chatId));
+}
+
+export async function savePromptTokens(chatId: string, promptTokens: number) {
+  await db
+    .update(chats)
+    .set({ lastPromptTokens: promptTokens })
+    .where(eq(chats.id, chatId));
 }

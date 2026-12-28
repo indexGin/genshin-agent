@@ -33,17 +33,24 @@ const client = new OpenAI({
   baseURL,
 });
 
+const includeUsage = process.env.LLM_INCLUDE_USAGE?.trim() !== "false";
+
+
 export async function callModel(
   messages: Message[],
   tools?: ToolDefinition[],
   onDelta?: (text: string) => void | Promise<void>,
+  toolChoice?:"auto"|"none",
 ) {
   const request: OpenAI.Chat.ChatCompletionCreateParamsStreaming = {
     model,
     messages,
     stream: true,
+    ...(includeUsage ? { stream_options: { include_usage: true } } : {}),
     ...(tools?.length ? { tools } : {}),
+    ...(tools?.length && toolChoice ? { tool_choice: toolChoice } : {}),
     ...(thinking ? { thinking } : {}),
+    
   };
 
   const stream = await client.chat.completions.create(request);
@@ -52,8 +59,15 @@ export async function callModel(
   let currentFullContent = "";
   const currentFullToolsCall: { id: string; name: string; args: string }[] = [];
   let finishReason: string | null = null;
+  let promptTokens: number | undefined;
 
   for await (const streamContent of stream) {
+
+     // 必须在 if (!choice) continue 之前读取，因为带 usage 的末包 choices 常为空
+    if (streamContent.usage?.prompt_tokens != null) {
+      promptTokens = streamContent.usage.prompt_tokens;
+    }
+
     const choice = streamContent.choices[0];
     if (!choice) continue;
     if (choice.finish_reason) finishReason = choice.finish_reason;
@@ -93,5 +107,5 @@ export async function callModel(
         }))
       : undefined,
   };
-  return { message, finishReason };
+  return { message, finishReason ,promptTokens};
 }

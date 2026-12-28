@@ -8,7 +8,7 @@ export const definition: ToolDefinition = {
   type: "function",
   function: {
     name: "get_weapon",
-    description: "只查本地武器推荐表，返回武器名列表。你说不出武器推荐时才调用。说得出来就不要调用。返回的列表不是空的，就不要再调用 get_yatta。列表为空时，才可以调用 get_yatta 补这一项。参数 name 是角色中文名。",
+    description: "只查本地武器推荐表，返回武器名列表。你说不出武器推荐时才调用。列表为空时说明本地暂无武器推荐，直接写暂无，不要再调用 get_yatta。参数 name 是角色中文名。",
     parameters: {
       type: "object",
       properties: { name: { type: "string", description: "角色的中文名，比如“米提亚”" } },
