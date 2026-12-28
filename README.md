@@ -21,6 +21,9 @@ cp -n .env.example .env
 | `BETTER_AUTH_SECRET` | 必填，可用 `openssl rand -hex 32` 生成，重启时保持不变 |
 | `LLM_BASE_URL` | 使用其他兼容服务时填写其 API 根地址，默认使用 OpenAI |
 | `LLM_THINKING` | 仅在服务支持时设置为 `enabled` 或 `disabled`，留空时不发送该参数 |
+| `LLM_INCLUDE_USAGE` | 可选，默认开启；设为 `false` 时不传 `stream_options.include_usage`（改用本地估算触发压缩） |
+| `COMPRESS_TRIGGER_TOKENS` | 可选，触发上下文压缩的 token 高水位，默认 `12000` |
+| `KEEP_RECENT_TOKENS` | 可选，压缩后保留近期原文的 token 预算，默认 `3000` |
 | `BETTER_AUTH_URL` | 默认 `http://127.0.0.1:3000`。修改此项不会改变服务监听端口或客户端地址 |
 
 启动前请确认目标 PostgreSQL 数据库已建好表。服务不会自动建表或同步 `src/db/schema.ts` 的变化。
@@ -68,13 +71,17 @@ bun run client
 | `get_character` | 按角色中文名查星级、元素和武器类型 |
 | `get_weapon` | 按角色中文名查推荐武器列表 |
 | `get_artifact` | 按角色中文名查推荐圣遗物套装列表 |
-| `get_yatta` | 本地缺少资料时，联网查询 `gi.yatta.moe` 的中文目录 |
+| `get_yatta` | `get_character` 未找到角色，或查询具体武器/圣遗物资料时，联网查询 `gi.yatta.moe` 的中文目录 |
 
-`get_yatta` 按中文全名依次匹配角色、武器和圣遗物，命中后将基础资料写入本地库。它不会自动建立角色与装备的推荐关系。调用后 Agent 停止使用工具，在剩余步数允许时生成最终回复。
+`get_yatta` 按中文全名依次匹配角色、武器和圣遗物，命中后将基础资料写入本地库。它不会自动建立角色与装备的推荐关系：`get_weapon`、`get_artifact` 返回空列表时直接回复暂无，不再拿角色名调用 `get_yatta`；而通过 `get_yatta` 补齐角色基础信息后，仍可继续调用本地推荐工具。
 
-[工具 Agent](src/agents/tool-agent.ts) 每轮最多调用模型 5 次，生成历史摘要的调用另计。历史超过 6 条消息时，Agent 会尝试总结较早的消息，至少保留最近 6 条原文，并避免拆开工具调用和结果。摘要只用于本轮请求，数据库仍保留原始消息。
+[工具 Agent](src/agents/tool-agent.ts) 每轮最多调用模型 6 次（达到上限步数时传 `tool_choice: "none"` 强制收口回复；生成历史摘要的调用另计）。上下文采用**高水位 Token 触发 + 持久化增量摘要**：
 
-PostgreSQL 保存账号、登录会话、聊天记录和游戏资料。`log.txt` 记录用户输入、工具调用和回复。旧版 `agent.sqlite` 和日志都可能包含私人信息，已加入 `.gitignore`。
+- 每次模型调用后记录真实 `usage.prompt_tokens` 到 `chats.last_prompt_tokens`（未返回 `usage` 时自动回退本地字符估算）。
+- 当上下文达到 `COMPRESS_TRIGGER_TOKENS`（默认 `12000`）时，将已有摘要与新增旧消息合并为新的结构化摘要，持久化写入 `chats.summary` 和截断点 `chats.summary_until_message_id`，同时保留约 `KEEP_RECENT_TOKENS`（默认 `3000`）的近期原文并避免拆开工具调用和结果。
+- 后续轮次仅加载 `chat_messages.id > summary_until_message_id` 的增量消息，未达高水位前保持前缀稳定，避免每轮重复压缩；所有原始消息仍完整保留在 `chat_messages` 表中。
+
+PostgreSQL 保存账号、登录会话、聊天记录、历史摘要和游戏资料。`log.txt` 记录用户输入、工具调用、上下文压缩和回复。旧版 `agent.sqlite` 和日志都可能包含私人信息，已加入 `.gitignore`。
 
 ## HTTP 接口
 
@@ -95,8 +102,6 @@ PostgreSQL 保存账号、登录会话、聊天记录和游戏资料。`log.txt`
 
 同一聊天上一轮尚未结束时，再次发送消息会收到 HTTP 409。
 
-
-
 ## 目录结构
 
 ```
@@ -106,10 +111,10 @@ src/
 ├── db/                     # PostgreSQL、Drizzle 表结构和示例数据
 ├── http/                   # 路由、JSON、SSE
 ├── auth/                   # Better Auth：用户和登录 token
-├── chats/                  # 聊天、消息，以及一轮对话
+├── chats/                  # 聊天、消息、摘要状态，以及一轮对话
 ├── agents/                 # 回答方式
 │   ├── chat.ts             #   普通对话：调一次模型就结束
-│   └── tool-agent.ts       #   当前入口，负责历史摘要和工具调用循环
+│   └── tool-agent.ts       #   当前入口，负责 Token 高水位摘要和工具调用循环
 ├── models/
 │   └── llm.ts              # 模型客户端：兼容 OpenAI 协议的通用 LLM 调用
 ├── prompts/
